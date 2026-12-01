@@ -1,0 +1,14 @@
+{
+  "name": "fleet-maintenance-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "server:dev": "npm --prefix server run dev",
+    "client:dev": "npm --prefix client run dev",
+    "server:build": "npm --prefix server run build",
+    "client:build": "npm --prefix client run build",
+    "prisma:generate": "npm --prefix server run prisma:generate",
+    "prisma:migrate": "npm --prefix server run prisma:migrate",
+    "prisma:seed": "npm --prefix server run prisma:seed"
+  }
+}

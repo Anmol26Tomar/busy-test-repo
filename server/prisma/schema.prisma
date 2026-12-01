@@ -1,0 +1,130 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  FLEET_MANAGER
+  TECHNICIAN
+}
+
+enum ServiceStatus {
+  DUE
+  BOOKED
+  IN_SERVICE
+  COMPLETED
+}
+
+enum TimelineEventType {
+  CREATED
+  STATUS_CHANGED
+  TECHNICIAN_ASSIGNED
+  TECHNICIAN_UNASSIGNED
+  DESCRIPTION_UPDATED
+  NOTE_ADDED
+  ALERT_DISMISSED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  assignedServices ServiceAssignment[] @relation("TechnicianAssignments")
+  assignedByMe     ServiceAssignment[] @relation("AssignedByManager")
+  createdRecords   ServiceRecord[]     @relation("RecordCreator")
+  dismissedAlerts  ServiceRecord[]     @relation("AlertDismisser")
+  timelineEvents   ServiceTimelineEvent[]
+
+  @@index([role])
+}
+
+model Vehicle {
+  id                  String    @id @default(cuid())
+  registrationNumber  String    @unique
+  make                String
+  model               String
+  year                Int?
+  currentOdometer     Int
+  dateIntervalDays    Int
+  mileageIntervalKm   Int
+  gracePeriodDays     Int       @default(7)
+  lastServiceDate     DateTime
+  lastServiceOdometer Int
+  isArchived          Boolean   @default(false)
+  archivedAt          DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  serviceRecords ServiceRecord[]
+
+  @@index([isArchived])
+  @@index([registrationNumber])
+}
+
+model ServiceRecord {
+  id                        String        @id @default(cuid())
+  vehicleId                 String
+  vehicle                   Vehicle       @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  description               String
+  status                    ServiceStatus @default(DUE)
+  dueAt                     DateTime      @default(now())
+  bookedDate                DateTime?
+  startedAt                 DateTime?
+  completedAt               DateTime?
+  completedOdometer         Int?
+  overdueAlertDismissedAt   DateTime?
+  overdueAlertDismissedById String?
+  overdueAlertDismissedBy   User?         @relation("AlertDismisser", fields: [overdueAlertDismissedById], references: [id])
+  createdById               String?
+  createdBy                 User?         @relation("RecordCreator", fields: [createdById], references: [id])
+  createdAt                 DateTime      @default(now())
+  updatedAt                 DateTime      @updatedAt
+
+  assignments ServiceAssignment[]
+  timeline    ServiceTimelineEvent[]
+
+  @@index([vehicleId, status])
+  @@index([status, dueAt])
+  @@index([bookedDate])
+  @@index([updatedAt])
+  @@index([completedAt])
+}
+
+model ServiceAssignment {
+  id              String        @id @default(cuid())
+  serviceRecordId String
+  serviceRecord   ServiceRecord @relation(fields: [serviceRecordId], references: [id], onDelete: Cascade)
+  technicianId    String
+  technician      User          @relation("TechnicianAssignments", fields: [technicianId], references: [id], onDelete: Restrict)
+  assignedById    String?
+  assignedBy      User?         @relation("AssignedByManager", fields: [assignedById], references: [id])
+  assignedAt      DateTime      @default(now())
+
+  @@unique([serviceRecordId, technicianId])
+  @@index([technicianId])
+}
+
+model ServiceTimelineEvent {
+  id              String            @id @default(cuid())
+  serviceRecordId String
+  serviceRecord   ServiceRecord     @relation(fields: [serviceRecordId], references: [id], onDelete: Cascade)
+  type            TimelineEventType
+  actorId         String?
+  actor           User?             @relation(fields: [actorId], references: [id])
+  oldValue        String?
+  newValue        String?
+  note            String?
+  createdAt       DateTime          @default(now())
+
+  @@index([serviceRecordId, createdAt])
+}
